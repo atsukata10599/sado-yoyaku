@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// 稲稜祭 予約システム Firestore セキュリティルール
+//
+// 方針（設計書 1.3 / 14.7）:
+//  - 部内利用のため Firebase Authentication は使わない。厳密な認証は行わない。
+//  - ただし「days 配下と config/activeDate 以外への書き込み」は禁止する。
+//    アプリが書き込むのはこの2箇所だけなので、それ以外の書き込みは事故か悪意。
+//  - 読み取りは全体に許可（座席図・在庫・集計の表示に必要）。
+//  - 管理操作の保護はクライアント側のパスコード（admin.js）に留める。本格的な
+//    アクセス制御ではない点は設計書どおり。
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 開催日ごとのデータ: レイアウト・時間帯・価格・在庫・枠・予約
+    match /days/{date}/{document=**} {
+      allow read, write: if true;
+    }
+
+    // 受付画面が対象日を決めるドキュメント（管理画面から切り替える）
+    match /config/activeDate {
+      allow read, write: if true;
+    }
+
+    // それ以外: 読み取りのみ許可、書き込みは一切禁止
+    match /{document=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>稲稜祭 予約受付</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<div class="offline-bar" id="offline-bar" hidden>⚠ 通信が切断されています。登録できません。</div>
+
+<header class="app-header">
+  <div class="app-header__title">稲稜祭 予約受付</div>
+  <div class="app-header__row">
+    <div>対象日：<strong id="active-date">…</strong></div>
+    <div id="stock-line">
+      主菓子 残 <span id="stock-main">–</span> ／ 干菓子 残 <span id="stock-dry">–</span>
+    </div>
+  </div>
+</header>
+
+<nav class="tabbar" id="rtabbar">
+  <button class="tabbar__btn" type="button" data-rtab="new" aria-selected="true">新規受付</button>
+  <button class="tabbar__btn" type="button" data-rtab="manage" aria-selected="false">変更・取消</button>
+</nav>
+
+<main class="app-main">
+
+  <!-- ================= 新規受付ウィザード ================= -->
+  <div id="tab-new">
+    <p id="new-msg" class="alert" hidden></p>
+
+    <!-- [1] 時間帯 -->
+    <section id="step-1">
+      <h2 class="h2">時間帯を選ぶ</h2>
+      <div class="slotgrid" id="slot-grid"></div>
+    </section>
+
+    <!-- [2] 券種 -->
+    <section id="step-2" hidden>
+      <h2 class="h2" id="step2-head">券種を入れる</h2>
+      <p class="muted">人数は入力しません。券種の合計が人数になります。</p>
+      <div class="stepper">
+        <div class="stepper__label">主菓子 <span class="stepper__price" id="price-main">–</span></div>
+        <button class="stepper__btn" type="button" id="n-main-minus" aria-label="主菓子 を減らす">−</button>
+        <span class="stepper__val" id="n-main-val">0</span>
+        <button class="stepper__btn" type="button" id="n-main-plus" aria-label="主菓子 を増やす">＋</button>
+      </div>
+      <div class="stepper">
+        <div class="stepper__label">干菓子 <span class="stepper__price" id="price-dry">–</span></div>
+        <button class="stepper__btn" type="button" id="n-dry-minus" aria-label="干菓子 を減らす">−</button>
+        <span class="stepper__val" id="n-dry-val">0</span>
+        <button class="stepper__btn" type="button" id="n-dry-plus" aria-label="干菓子 を増やす">＋</button>
+      </div>
+      <div class="items-total" id="items-total">0 名 ／ ¥0</div>
+      <p class="muted" id="step2-note"></p>
+      <div class="actionbar">
+        <button class="btn" type="button" id="btn-s2-back">← 戻る</button>
+        <button class="btn btn--primary btn--block" type="button" id="btn-s2-next">座席へ進む</button>
+      </div>
+    </section>
+
+    <!-- [3] 座席 -->
+    <section id="step-3" hidden>
+      <h2 class="h2" id="step3-head">座席を確認する</h2>
+      <p id="seat-warn" class="alert alert--warn" hidden></p>
+      <div class="seatgrid-wrap"><div id="seat-grid"></div></div>
+      <div class="seat-count" id="seat-count"></div>
+      <div class="seat-line" id="seat-line" hidden></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" type="button" id="btn-other-cand">別の候補</button>
+      </div>
+      <div class="actionbar">
+        <button class="btn" type="button" id="btn-s3-back">← 戻る</button>
+        <button class="btn btn--primary btn--block" type="button" id="btn-s3-next">確認へ進む</button>
+      </div>
+    </section>
+
+    <!-- [4] 確認 -->
+    <section id="step-4" hidden>
+      <h2 class="h2">内容を確認する</h2>
+      <table class="summary" id="confirm-summary"></table>
+      <div class="actionbar">
+        <button class="btn" type="button" id="btn-s4-back">← 戻る</button>
+        <button class="btn btn--primary btn--block" type="button" id="btn-register">登録する</button>
+      </div>
+    </section>
+
+    <!-- [5] 完了 -->
+    <section id="step-5" hidden>
+      <div class="done">
+        <div class="done__label">確保しました</div>
+        <div class="done__seats" id="done-seats"></div>
+        <div class="done__detail" id="done-detail"></div>
+      </div>
+      <div class="actionbar">
+        <button class="btn btn--primary btn--block" type="button" id="btn-next-customer">TOPへ</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= 変更・取消タブ ================= -->
+  <div id="tab-manage" hidden>
+    <h2 class="h2">予約の変更・取消</h2>
+    <p class="muted">人数の変更はできません。取消して取り直してください。</p>
+    <p id="mgr-list-msg" class="muted"></p>
+    <table class="olist" id="mgr-list">
+      <thead><tr><th>時間帯</th><th>座席</th><th>券種</th><th>金額</th><th>状態</th></tr></thead>
+      <tbody></tbody>
+    </table>
+
+    <div id="mgr-detail" hidden>
+      <div class="mgr-section">
+        <h3 class="h2" id="mgr-summary"></h3>
+      </div>
+
+      <div class="mgr-section">
+        <h3 class="h2">座席変更（席数は変えない）</h3>
+        <div class="seatgrid-wrap"><div id="mgr-seat-grid"></div></div>
+        <div class="seat-count" id="mgr-seat-count"></div>
+        <button class="btn btn--primary" type="button" id="btn-mgr-seat">この座席に変更</button>
+      </div>
+
+      <div class="mgr-section">
+        <h3 class="h2">券種変更（合計人数は変えない）</h3>
+        <div class="stepper">
+          <div class="stepper__label">主菓子</div>
+          <button class="stepper__btn" type="button" id="m-main-minus" aria-label="主菓子 を減らす">−</button>
+          <span class="stepper__val" id="m-main-val">0</span>
+          <button class="stepper__btn" type="button" id="m-main-plus" aria-label="主菓子 を増やす">＋</button>
+        </div>
+        <div class="stepper">
+          <div class="stepper__label">干菓子</div>
+          <button class="stepper__btn" type="button" id="m-dry-minus" aria-label="干菓子 を減らす">−</button>
+          <span class="stepper__val" id="m-dry-val">0</span>
+          <button class="stepper__btn" type="button" id="m-dry-plus" aria-label="干菓子 を増やす">＋</button>
+        </div>
+        <div class="seat-count" id="mgr-item-count"></div>
+        <button class="btn btn--primary" type="button" id="btn-mgr-item">券種を変更</button>
+      </div>
+
+      <div class="mgr-section">
+        <h3 class="h2">取消</h3>
+        <p class="muted">座席を解放し、在庫を戻します。取消は履歴に記録されます。</p>
+        <button class="btn btn--danger" type="button" id="btn-mgr-cancel">この予約を取り消す</button>
+      </div>
+
+      <p id="mgr-msg" class="alert" hidden></p>
+      <div class="actionbar">
+        <button class="btn" type="button" id="btn-mgr-back">← 一覧へ戻る</button>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div id="config-error" class="gate" hidden>
+  <div>
+    <div class="h1">受付を開始できません</div>
+    <p class="muted" id="config-error-text"></p>
+    <button class="btn" type="button" id="btn-reload">再読み込み</button>
+  </div>
+</div>
+
+<!-- Firebase SDK（既存と同じ compat 版 10.12.5） -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<!-- 共通モジュール（読み込み順を守る） -->
+<!-- ローカル設定（Git 管理外）: local-config.example.js をコピーして作成 -->
+<script src="js/local-config.js"></script>
+<script src="js/firebase-init.js"></script>
+<script src="js/seat-config.js"></script>
+<script src="js/suggest.js"></script>
+<script src="js/data-service.js"></script>
+<!-- 受付画面ロジック -->
+<script src="js/reception.js"></script>
+</body>
+</html>

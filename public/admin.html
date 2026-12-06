@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>稲稜祭 予約システム 管理</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-header__title">稲稜祭 予約システム — 管理</div>
+  <div class="app-header__row">
+    <label class="field field--inline">
+      <span class="field__label">編集する日付</span>
+      <input id="working-date" class="input" type="date" />
+    </label>
+    <div class="activebox">
+      <span>受付の対象日：</span>
+      <strong id="active-date">…</strong>
+      <button id="btn-set-active" class="btn" type="button">この日付を受付対象にする</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tabbar__btn" type="button" data-tab="day" aria-selected="true">対象日</button>
+  <button class="tabbar__btn" type="button" data-tab="slots" aria-selected="false">時間帯</button>
+  <button class="tabbar__btn" type="button" data-tab="layout" aria-selected="false">レイアウト</button>
+  <button class="tabbar__btn" type="button" data-tab="blocked" aria-selected="false">停止席</button>
+  <button class="tabbar__btn" type="button" data-tab="inv" aria-selected="false">在庫・価格</button>
+  <button class="tabbar__btn" type="button" data-tab="report" aria-selected="false">集計</button>
+  <button class="tabbar__btn" type="button" data-tab="reset" aria-selected="false">初期化</button>
+</nav>
+
+<main class="app-main">
+
+  <!-- ============ 対象日 ============ -->
+  <section class="panel" data-panel="day">
+    <div class="card stack">
+      <h2 class="h2">対象日の切り替え</h2>
+      <p class="muted">
+        上の「編集する日付」で選んだ日を、受付画面の対象日（<span class="mono">config/activeDate</span>）に設定します。
+        前日までに全設定を仕込み、当日朝に1回だけ切り替える運用です。
+      </p>
+      <div class="row">
+        <button id="btn-set-active-2" class="btn btn--primary" type="button">編集中の日付を受付対象にする</button>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <h2 class="h2">別の日付から設定を複製</h2>
+      <p class="muted">
+        複製元の <strong>レイアウト・時間帯・価格</strong> を、編集中の日付へコピーします。
+        複数日開催の2日目以降の準備用。予約・座席・在庫は複製しません。
+      </p>
+      <label class="field field--inline">
+        <span class="field__label">複製元の日付</span>
+        <input id="dup-from" class="input" type="date" />
+      </label>
+      <div class="row">
+        <button id="btn-duplicate" class="btn" type="button">編集中の日付へ複製する</button>
+      </div>
+    </div>
+
+    <p id="day-msg" class="alert" hidden></p>
+  </section>
+
+  <!-- ============ 時間帯 ============ -->
+  <section class="panel" data-panel="slots" hidden>
+    <div class="card stack">
+      <h2 class="h2">一括生成</h2>
+      <div class="grid-2">
+        <label class="field"><span class="field__label">開始時刻</span>
+          <input id="slot-start" class="input" type="time" step="300" /></label>
+        <label class="field"><span class="field__label">終了時刻</span>
+          <input id="slot-end" class="input" type="time" step="300" /></label>
+        <label class="field"><span class="field__label">間隔（分）</span>
+          <input id="slot-interval" class="input" type="number" min="1" max="240" value="30" /></label>
+      </div>
+      <div class="row">
+        <button id="btn-slots-gen" class="btn" type="button">この条件で生成</button>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <h2 class="h2">時間帯の一覧</h2>
+      <p class="muted">✕ で個別に削除。下の欄から個別に追加もできます。予約が入っている枠は削除できません。</p>
+      <div id="slot-list"></div>
+      <div class="row">
+        <label class="field field--tiny"><span class="field__label">追加する時刻</span>
+          <input id="slot-add" class="input" type="time" step="300" /></label>
+        <button id="btn-slot-add" class="btn" type="button">追加</button>
+      </div>
+      <div class="row">
+        <button id="btn-slots-save" class="btn btn--primary" type="button">時間帯を保存</button>
+      </div>
+    </div>
+
+    <p id="slots-msg" class="alert" hidden></p>
+  </section>
+
+  <!-- ============ レイアウト ============ -->
+  <section class="panel" data-panel="layout" hidden>
+    <div class="card stack">
+      <h2 class="h2">行数・列数</h2>
+      <div class="grid-2">
+        <label class="field"><span class="field__label">行数（1〜12）</span>
+          <input id="layout-rows" class="input" type="number" min="1" max="12" /></label>
+        <label class="field"><span class="field__label">列数（1〜10）</span>
+          <input id="layout-cols" class="input" type="number" min="1" max="10" /></label>
+      </div>
+      <div class="row">
+        <button id="btn-labels-reset" class="btn" type="button">行ラベルを A,B,C… で再生成</button>
+      </div>
+      <div>
+        <div class="field__label">行ラベル（上から順・重複と空文字は不可）</div>
+        <div id="row-labels" class="labelgrid"></div>
+      </div>
+    </div>
+
+    <div class="card stack">
+      <h2 class="h2">恒久的な無効席（<span class="mono">disabledAll</span>）</h2>
+      <p class="muted">柱・通路など、全時間帯で使わない席。クリックでトグル（斜線 ✕ が付いた席が無効）。</p>
+      <div id="layout-preview" class="seatgrid-wrap"></div>
+      <div class="row">
+        <button id="btn-layout-save" class="btn btn--primary" type="button">レイアウトを保存</button>
+      </div>
+    </div>
+
+    <p id="layout-msg" class="alert" hidden></p>
+  </section>
+
+  <!-- ============ 時間帯別の販売停止席 ============ -->
+  <section class="panel" data-panel="blocked" hidden>
+    <div class="card stack">
+      <h2 class="h2">時間帯別の販売停止席</h2>
+      <label class="field field--inline">
+        <span class="field__label">時間帯</span>
+        <select id="blocked-slot" class="select"></select>
+      </label>
+      <p class="muted">
+        クリックでトグル（斜線 ✕ ＝ この枠だけ販売停止）。恒久無効席（<span class="mono">disabledAll</span>）と
+        予約済みの席（●）は操作できません。
+      </p>
+      <div id="blocked-preview" class="seatgrid-wrap"></div>
+
+      <fieldset class="copybox">
+        <legend>この設定を他の時間帯にコピー</legend>
+        <p class="muted">現在編集中の停止席を、選択した時間帯へ一括適用します。予約席を含む枠はスキップして結果を報告します。</p>
+        <div id="blocked-copy-list" class="checklist"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="btn-blocked-copy" class="btn" type="button">選択した時間帯へコピー</button>
+        </div>
+      </fieldset>
+
+      <div class="row">
+        <button id="btn-blocked-save" class="btn btn--primary" type="button">この時間帯の停止席を保存</button>
+      </div>
+    </div>
+
+    <p id="blocked-msg" class="alert" hidden></p>
+  </section>
+
+  <!-- ============ 在庫・価格 ============ -->
+  <section class="panel" data-panel="inv" hidden>
+    <div class="card stack">
+      <h2 class="h2">在庫（棚卸し・絶対値で上書き）</h2>
+      <div class="grid-2">
+        <label class="field"><span class="field__label">主菓子 残数</span>
+          <input id="stock-main" class="input" type="number" min="0" /></label>
+        <label class="field"><span class="field__label">干菓子 残数</span>
+          <input id="stock-dry" class="input" type="number" min="0" /></label>
+      </div>
+      <h2 class="h2">価格（円）</h2>
+      <div class="grid-2">
+        <label class="field"><span class="field__label">主菓子 価格</span>
+          <input id="price-main" class="input" type="number" min="0" /></label>
+        <label class="field"><span class="field__label">干菓子 価格</span>
+          <input id="price-dry" class="input" type="number" min="0" /></label>
+      </div>
+
+      <div class="row">
+        <button id="btn-inv-save" class="btn btn--primary" type="button">在庫・価格を保存</button>
+      </div>
+    </div>
+
+    <p id="inv-msg" class="alert" hidden></p>
+  </section>
+
+  <!-- ============ 集計と出力 ============ -->
+  <section class="panel" data-panel="report" hidden>
+    <div class="card stack">
+      <h2 class="h2">集計と出力</h2>
+      <p class="muted">
+        「編集する日付」が対象。集計は <span class="mono">status === '予約'</span> のみ（取消は売上に含めません）。
+      </p>
+      <div class="row">
+        <button id="btn-export-xlsx" class="btn btn--primary" type="button">Excel（.xlsx）を出力</button>
+        <button id="btn-export-csv" class="btn" type="button">CSV を出力（BOM付き）</button>
+      </div>
+      <p id="report-msg" class="alert" hidden></p>
+    </div>
+
+    <div class="card">
+      <div id="report-body"></div>
+    </div>
+  </section>
+
+  <!-- ============ データ初期化 ============ -->
+  <section class="panel" data-panel="reset" hidden>
+    <div class="card stack">
+      <h2 class="h2">対象日のデータ初期化</h2>
+      <p class="alert alert--warn" style="margin-top:0">
+        編集中の日付の <span class="mono">orders / slots / meta</span> をすべて削除します。取り消せません。
+      </p>
+      <label class="field field--inline">
+        <span class="field__label">確認のため対象日を入力（例: 2026-11-03）</span>
+        <input id="reset-confirm" class="input" type="text" inputmode="numeric"
+               placeholder="YYYY-MM-DD" autocomplete="off" />
+      </label>
+      <div class="row">
+        <button id="btn-reset" class="btn btn--danger" type="button">この日のデータを全消去</button>
+      </div>
+    </div>
+
+    <p id="reset-msg" class="alert" hidden></p>
+  </section>
+
+</main>
+
+<!-- Firebase SDK（既存と同じ compat 版 10.12.5） -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<!-- SheetJS（Excel 出力用） -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- 共通モジュール（読み込み順を守る） -->
+<!-- ローカル設定（Git 管理外）: local-config.example.js をコピーして作成 -->
+<script src="js/local-config.js"></script>
+<script src="js/firebase-init.js"></script>
+<script src="js/seat-config.js"></script>
+<script src="js/suggest.js"></script>
+<script src="js/data-service.js"></script>
+<!-- 画面別ロジック -->
+<script src="js/admin.js"></script>
+</body>
+</html>
